@@ -134,7 +134,7 @@ test('engine failure shows Vietnamese recovery and reload preserves local data',
   expect((await request.get(`${baseURL}%2e%2e%2fpackage.json`)).status()).toBe(400);
 });
 
-test('Lucky Draw returns home and BOT WAVE admits its native Gold interface', async ({ page, baseURL }) => {
+test('Lucky Draw returns home and BOT WAVE starts Wave 01 without runtime faults', async ({ page, baseURL }) => {
   const faults = observeRelease(page, baseURL);
   await page.goto('./');
   await startWithKeyboard(page);
