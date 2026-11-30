@@ -1174,8 +1174,10 @@ function install(){
   // moving/updating marker DOM, so those writes cannot force another layout
   // during this spatial frame. Cadence, sizes and all drawing remain identical.
   drawMinimap(lab,s,live);
+  // The peripheral HP warning is active at every graphics quality, including
+  // Low where the optional fire renderer is skipped.
+  const hpPct=player.maxHp?clamp(player.hp/player.maxHp):1;
   if(!isLowGfx()){
-   const hpPct=player.maxHp?clamp(player.hp/player.maxHp):1;
    forgeFire.render({fury:s.empowered?1:clamp((Number(s.passiveProgress)||0)/300),hp:hpPct});
   }
   const placedMarkers=[];

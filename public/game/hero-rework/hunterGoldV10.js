@@ -944,10 +944,10 @@ function drawRigid(ctx, img, def, xf) {
 /* ---------------- asset loading ---------------- */
 async function loadArt() {
     const out = {};
-    await Promise.all(Object.keys(art_1.ART).map((k) => new Promise((res) => {
+    await Promise.all(Object.keys(art_1.ART).map((k) => new Promise((res, rej) => {
         const im = new Image();
         im.onload = () => { out[k] = im; res(); };
-        im.onerror = () => res();
+        im.onerror = () => rej(new Error('Hunter V10 body art failed: ' + art_1.ART[k]));
         im.src = art_1.ART[k];
     })));
     return out;
@@ -1956,8 +1956,12 @@ function rtLoadImages(){
  if(rootPromise)return rootPromise;
  cacheStats.rootLoads++;
   const out={};
-  return rootPromise=Promise.all(Object.entries(ROOT_TRAP_ART).map(([k,src])=>new Promise(res=>{
-    const im=new Image();im.onload=()=>{out[k]=rtDeriveLayers(im);res();};im.onerror=()=>{throw Error("Hunter V10 art failed: "+src);};im.src=src;
+  return rootPromise=Promise.all(Object.entries(ROOT_TRAP_ART).map(([k,src])=>new Promise((res,rej)=>{
+    const im=new Image();
+    // Image event callbacks run outside the Promise executor. Throwing here
+    // strands the shared battle-readiness gate forever; reject every failure.
+    im.onload=()=>{try{out[k]=rtDeriveLayers(im);res();}catch(error){rej(error);}};
+    im.onerror=()=>rej(new Error('Hunter V10 trap art failed: '+src));im.src=src;
   }))).then(()=>out);
 }
 function rtFreshArm(){return {root:new RT_SO(0,4,.6),blade:new RT_SO(0,4,.6),rootS:new RT_SO(1,4,.7),target:{...RT_POSE.compact}};}

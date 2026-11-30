@@ -713,6 +713,10 @@
   }
 
   function updateRobotState(fighter, dt) {
+    // RAF timestamps can repeat at match entry/resume. A zero-time frame
+    // cannot estimate velocity or acceleration: 0/0 would permanently poison
+    // lag springs and every later world-space hit flash/socket position.
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const st = getRobotState(fighter);
     if (!st) return;
     st.T += dt;

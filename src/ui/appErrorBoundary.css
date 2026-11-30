@@ -71,3 +71,6 @@
   outline: 2px solid var(--apex-focus-color, #ffd26b);
   outline-offset: 2px;
 }
+
+/* Recovery must cover the START plate as well as the sealed scene door. */
+.apex-boot-recovery { z-index: 2147483647; }

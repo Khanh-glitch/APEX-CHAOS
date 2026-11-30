@@ -31,9 +31,7 @@ const SFX_SELECTOR = [
   '.ab-config-btn',
   '.ab-seg-btn',
   '.apex-skill-details-btn',
-  '.apex-battle-pause-btn',
-  '.apex-bp-act',
-  '.apex-bp-seg button',
+  // Pause controls own semantic press/confirm/cancel cues in their handlers.
   '.fa3-primary button',
   '.fa3-players button',
   '.fa3-detail-tabs button',

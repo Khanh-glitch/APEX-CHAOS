@@ -5,17 +5,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { verifyReleaseManifest, writeReleaseManifest } from './releaseIntegrity.mjs';
+import { assertResultFramePortability, assertShellPortability, assertArenaMaterialPortability } from './itchPortability.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INPUT = path.join(ROOT, 'dist');
 const OUTPUT = path.join(ROOT, 'dist-itch-html5');
 if (!fs.existsSync(path.join(INPUT, 'index.html'))) throw Error('dist/index.html missing');
-// Stamp the itch package from HEAD without an auxiliary release tool.
-const buildSha = execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim();
+// Package only the validated build. A HEAD-only stamp cannot describe a build
+// made from uncommitted changes; preserve the complete source receipt instead.
+const inputRelease = verifyReleaseManifest(INPUT);
+const buildSha = inputRelease.source?.revision;
 if (!/^[a-f0-9]{40}$/.test(buildSha)) throw Error('invalid Git revision');
-fs.writeFileSync(path.join(INPUT,'ITCH_GUEST_BUILD_SHA.txt'),buildSha+'\n');
+if (path.dirname(OUTPUT) !== ROOT || path.basename(OUTPUT) !== 'dist-itch-html5') throw Error('Unsafe package output directory');
 fs.rmSync(OUTPUT, { recursive: true, force: true });
 fs.cpSync(INPUT, OUTPUT, { recursive: true });
+fs.writeFileSync(path.join(OUTPUT,'ITCH_GUEST_BUILD_SHA.txt'),buildSha+'\n');
 
 const resources = '(?:assets/|game/|gold/|result-gold/|bot-wave/|favicon[.]ico|apexEngine[.]js|sniper_cloak_(?:move_)?sprite[.]webp)';
 const quoted = new RegExp("([\\x22\\x27\\x60])/(" + resources + ")", 'g');
@@ -69,9 +73,6 @@ if (unexpected.length) throw Error('Unconverted itch-root URL: ' + unexpected.sl
 const postBaseCanaries = [
   // UI SFX authority executes as a Gold shell script (post-base context).
   { file: 'game/ui/uiSfxAuthority.js', mustContain: "const ROOT = '../assets/audio/ui-sfx/';" },
-  // CP4: the Result iframe fallback literal must step out of the Gold base
-  // to <app>/result-gold/ instead of escaping to the origin root (404).
-  { file: 'game/gold/goldProductBridge.js', mustContain: "return '../result-gold/index.html';" },
 ];
 for (const canary of postBaseCanaries) {
   const code = fs.readFileSync(path.join(OUTPUT, canary.file), 'utf8');
@@ -79,6 +80,11 @@ for (const canary of postBaseCanaries) {
     throw Error('post-base itch canary missing in ' + canary.file + ': ' + canary.mustContain);
   }
 }
+// Result URLs now append a runtime revision. Exercise all resolver branches
+// under a real nested mount instead of assuming the old unversioned spelling.
+assertResultFramePortability(fs.readFileSync(path.join(OUTPUT, 'game/gold/goldProductBridge.js'), 'utf8'));
+assertShellPortability(fs.readFileSync(path.join(OUTPUT, 'gold/shell.html'), 'utf8'));
+assertArenaMaterialPortability(fs.readFileSync(path.join(OUTPUT, 'game/evolution/apexEvolutionArenas.js'), 'utf8'));
 
 // Asserted copy-only transforms for dual-context resolvers:
 // productAssetRuntime normalizes every URL against window.location (the
@@ -154,5 +160,9 @@ index = index.replace(
 );
 fs.writeFileSync(indexPath, index);
 if (!fs.existsSync(path.join(OUTPUT, 'ITCH_GUEST_BUILD_SHA.txt'))) throw Error('missing build receipt');
+// URL transforms change bytes: inventory the final portable copy, never reuse
+// the web build hashes. This also checks script/stylesheet/image dependencies.
+writeReleaseManifest(OUTPUT, { source: inputRelease.source, kind: 'itch-html5' });
+verifyReleaseManifest(OUTPUT);
 console.log('ITCH PORTABILITY PASS: ' + scanned + ' text files scanned, ' + modifiedFiles
   + ' transformed, ' + replacements + ' URL literals made relative');

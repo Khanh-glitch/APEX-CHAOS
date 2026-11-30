@@ -61,3 +61,7 @@ ARSENAL_PRODUCT_PLAYABLE_WINDOWS.zip
 # Original hero source AV drafts are preserved in archive.
 /tools/hero-rework/source/
 artifacts/phase4/*.png
+
+# Browser acceptance outputs are generated locally or retained by CI.
+/test-results/
+/playwright-report/

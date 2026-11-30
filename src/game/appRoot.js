@@ -40,4 +40,7 @@ export function apexAppUrl(path) {
 try {
   window.APEX_APP_ENTRY_BASE = ENTRY_BASE;
   window.APEX_APP_URL = apexAppUrl;
+  // Classic arena/Wave/Gold consumers use the legacy name. Publish the same
+  // captured authority, otherwise their '/' fallback escapes nested hosting.
+  window.__APEX_APP_ROOT__ = ENTRY_BASE;
 } catch (_) { /* non-browser bundle contexts keep module-only access */ }

@@ -120,6 +120,7 @@ export function loadClassicRuntime(src, dataKey) {
     runtime.async = false;
     runtime.dataset[dataKey] = 'true';
     let settled = false;
+    const loadTimer = window.setTimeout(() => finish(runtimeAdmissionError(src, 'script load timed out')), 30000);
     const evaluationErrors = [];
     const onEvaluationError = (event) => {
       // Attribution is filename-specific: concurrent unrelated page errors
@@ -130,6 +131,7 @@ export function loadClassicRuntime(src, dataKey) {
       } catch (_) {}
     };
     const cleanup = () => {
+      window.clearTimeout(loadTimer);
       runtime.removeEventListener('load', handleLoad);
       runtime.removeEventListener('error', handleError);
       window.removeEventListener('error', onEvaluationError, true);
