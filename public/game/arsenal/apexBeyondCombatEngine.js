@@ -81,6 +81,7 @@
   }
 
   function resetMatch() {
+    heldKeys.clear();
     state.active = isFreeBattleEligible();
     state.matchTime = 0;
     state.clashCooldown = 0;
@@ -238,6 +239,7 @@
   }
 
   function triggerImpulse(sideIdx, targetX = null, targetY = null) {
+    if (global.__apexBattlePaused || global.APEX_GOLD?.isResultOpen?.()) return false;
     if (!isFreeBattleEligible()) return false;
     const aq = global.APEX_ARSENAL?.state;
     if (!aq || aq.over) return false;
@@ -268,8 +270,8 @@
     else { f.dir = { x: dx, y: dy }; }
 
     const boost = st.overdriveTimer > 0 ? 860 : 740;
-    if (typeof f.addStatus === 'function') {
-      f.addStatus('push', 0.25, { x: dx, y: dy, strength: boost, max: 0.25 });
+    if (typeof f.applyStatus === 'function') {
+      f.applyStatus('push', 0.25, { x: dx, y: dy, strength: boost, max: 0.25 });
     }
     global.APEX_BEYOND_VFX?.onImpulseBurst?.(f, Math.atan2(dy, dx), st.overdriveTimer > 0);
     return true;
@@ -342,8 +344,8 @@
     if (st0.deflectWindow > 0 && st1.deflectWindow <= 0) {
       const dx = f1.x - f0.x, dy = f1.y - f0.y;
       const m = Math.hypot(dx, dy) || 1;
-      f1.addStatus?.('push', 0.34, { x: dx / m, y: dy / m, strength: 880, max: 0.34 });
-      f1.addStatus?.('stun', 0.25);
+      f1.applyStatus?.('push', 0.34, { x: dx / m, y: dy / m, strength: 880, max: 0.34 });
+      f1.applyStatus?.('stun', 0.25);
       st0.deflects += 1;
       st0.impulseCharge = Math.min(1, st0.impulseCharge + 0.5);
       st0.deflectWindow = 0;
@@ -357,8 +359,8 @@
     if (st1.deflectWindow > 0 && st0.deflectWindow <= 0) {
       const dx = f0.x - f1.x, dy = f0.y - f1.y;
       const m = Math.hypot(dx, dy) || 1;
-      f0.addStatus?.('push', 0.34, { x: dx / m, y: dy / m, strength: 880, max: 0.34 });
-      f0.addStatus?.('stun', 0.25);
+      f0.applyStatus?.('push', 0.34, { x: dx / m, y: dy / m, strength: 880, max: 0.34 });
+      f0.applyStatus?.('stun', 0.25);
       st1.deflects += 1;
       st1.impulseCharge = Math.min(1, st1.impulseCharge + 0.5);
       st1.deflectWindow = 0;
@@ -386,8 +388,8 @@
 
     const push0 = score1 > score0 ? 780 : 520;
     const push1 = score0 > score1 ? 780 : 520;
-    f0.addStatus?.('push', 0.28, { x: -ux, y: -uy, strength: push0, max: 0.28 });
-    f1.addStatus?.('push', 0.28, { x: ux, y: uy, strength: push1, max: 0.28 });
+    f0.applyStatus?.('push', 0.28, { x: -ux, y: -uy, strength: push0, max: 0.28 });
+    f1.applyStatus?.('push', 0.28, { x: ux, y: uy, strength: push1, max: 0.28 });
 
     if (score0 > score1 + 10) {
       st0.clashesWon += 1;
@@ -435,7 +437,7 @@
       const nx = side === 'left' ? 1 : side === 'right' ? -1 : fighter.dir.x;
       const ny = side === 'top' ? 1 : side === 'bottom' ? -1 : fighter.dir.y;
       const nm = Math.hypot(nx, ny) || 1;
-      fighter.addStatus?.('push', 0.24, { x: nx / nm, y: ny / nm, strength: 420, max: 0.24 });
+      fighter.applyStatus?.('push', 0.24, { x: nx / nm, y: ny / nm, strength: 420, max: 0.24 });
     }
 
     if ((spd > 660 && (recentlyKnocked || hasHeavyPush)) || (isShockwalls && spd > 560 && recentlyKnocked)) {
@@ -444,7 +446,7 @@
       if (rival && rival.hp > 0 && fighter.hp > 40) {
         const chip = Math.round((isShockwalls ? 34 : 22) * clamp(strength, 0.8, 1.35));
         fighter.takeDamage(Math.min(chip, fighter.hp - 1), rival, 'beyond-wall-slam', true);
-        fighter.addStatus?.('stun', 0.22);
+        fighter.applyStatus?.('stun', 0.22);
         state.sides[1 - idx].wallSlams += 1;
         addOverdrive(1 - idx, 16);
       }
@@ -738,10 +740,12 @@
       if (global.__apexBattlePaused || global.APEX_GOLD?.isResultOpen?.()) return;
       const aq = global.APEX_ARSENAL?.state;
       if (!isFreeBattleEligible() || aq?.over) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
       heldKeys.add(e.code);
       if (e.repeat) return;
-      const tag = String(e.target?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'KeyL') {
         if (triggerImpulse(0)) e.preventDefault();
       } else if (e.code === 'Enter' || e.code === 'ShiftRight' || e.code === 'Numpad0' || e.code === 'Numpad3') {
@@ -765,8 +769,17 @@
       const rect = cv.getBoundingClientRect();
       if (!(rect.width > 0 && rect.height > 0)) return;
       const S = global.GAME_SIZE || 1000;
-      const worldX = ((e.clientX - rect.left) / rect.width) * S;
-      const worldY = ((e.clientY - rect.top) / rect.height) * S;
+      // Invert the exact camera transform published by the rendered frame.
+      // Canvas coordinates alone drift away from the tapped target during
+      // camera pans, zoom, kick and shake.
+      const view = global.__apexCameraView || {};
+      const zoom = Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1;
+      const focusX = Number.isFinite(view.focusX) ? view.focusX : S / 2;
+      const focusY = Number.isFinite(view.focusY) ? view.focusY : S / 2;
+      const offsetX = Number.isFinite(view.shakeX) ? view.shakeX : 0;
+      const offsetY = Number.isFinite(view.shakeY) ? view.shakeY : 0;
+      const worldX = ((((e.clientX - rect.left) / rect.width) * S) - S / 2 - offsetX) / zoom + focusX;
+      const worldY = ((((e.clientY - rect.top) / rect.height) * S) - S / 2 - offsetY) / zoom + focusY;
       triggerImpulse(0, worldX, worldY);
     }, { passive: true });
   }

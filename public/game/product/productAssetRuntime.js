@@ -108,39 +108,82 @@
     return next;
   }
 
+  const abortError = () => new DOMException('Aborted', 'AbortError');
+
+  // A route owns its subscription, not every other route's shared transfer.
+  // Abort the underlying work only when its final subscriber leaves. An
+  // immediate retry must never join the cancelled task it just superseded.
+  function sharedAssetTask(key, signal, run) {
+    if (signal?.aborted) return Promise.reject(abortError());
+    let entry = inFlight.get(key);
+    if (!entry || entry.controller.signal.aborted) {
+      entry = { controller: new AbortController(), consumers: new Set(), promise: null };
+      const owner = entry;
+      const isCurrent = () => inFlight.get(key) === owner;
+      entry.promise = Promise.resolve().then(() => {
+        if (owner.controller.signal.aborted) throw abortError();
+        return run(owner.controller.signal, isCurrent);
+      });
+      inFlight.set(key, entry);
+      const cleanup = () => { if (isCurrent()) inFlight.delete(key); };
+      void entry.promise.then(cleanup, cleanup);
+    }
+    const owner = entry;
+    return new Promise((resolve, reject) => {
+      const consumer = {};
+      owner.consumers.add(consumer);
+      let settled = false;
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        owner.consumers.delete(consumer);
+        callback(value);
+      };
+      const onAbort = () => {
+        finish(reject, abortError());
+        if (!owner.consumers.size) owner.controller.abort();
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      void owner.promise.then(
+        value => finish(resolve, value),
+        error => finish(reject, error),
+      );
+      if (signal?.aborted) onAbort();
+    });
+  }
+
   async function fetchBytes(input, { signal, intent = 'required' } = {}) {
     const rec = recordFor(input);
     rec.lastIntent = intent;
     if (!rec.requestedAt) rec.requestedAt = now();
     if (rec.state === 'READY' || rec.state === 'FETCHED') return rec;
     const key = rec.url + '|fetch';
-    if (inFlight.has(key)) return inFlight.get(key);
-    const task = (async () => {
+    return sharedAssetTask(key, signal, async (taskSignal, isCurrent) => {
       rec.state = 'FETCHING';
       rec.error = '';
       if (!rec.fetchStartedAt) rec.fetchStartedAt = now();
       try {
-        const response = await fetch(rec.url, { cache: 'force-cache', signal });
+        const response = await fetch(rec.url, { cache: 'force-cache', signal: taskSignal });
         if (!response.ok) throw new Error(String(response.status) + ' ' + response.statusText);
         const bytes = await response.arrayBuffer();
+        if (taskSignal.aborted) throw abortError();
         rec.bytes = bytes.byteLength || 0;
         rec.state = 'FETCHED';
         rec.fetchedAt = now();
         return rec;
       } catch (error) {
         if (error && error.name === 'AbortError') {
-          rec.state = 'UNLOADED';
+          if (isCurrent()) rec.state = 'UNLOADED';
           throw error;
         }
-        rec.state = 'ERROR';
-        rec.error = String(error && error.message || error);
+        if (isCurrent()) {
+          rec.state = 'ERROR';
+          rec.error = String(error && error.message || error);
+        }
         throw error;
-      } finally {
-        inFlight.delete(key);
       }
-    })();
-    inFlight.set(key, task);
-    return task;
+    });
   }
 
   async function decodeImage(input, { signal, intent = 'required' } = {}) {
@@ -148,10 +191,9 @@
     rec.lastIntent = intent;
     if (rec.state === 'READY') return rec;
     const key = rec.url + '|decode';
-    if (inFlight.has(key)) return inFlight.get(key);
-    const task = (async () => {
-      await fetchBytes(rec.url, { signal, intent });
-      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    return sharedAssetTask(key, signal, async (taskSignal, isCurrent) => {
+      await fetchBytes(rec.url, { signal: taskSignal, intent });
+      if (taskSignal.aborted) throw abortError();
       rec.state = 'DECODING';
       if (!rec.decodeStartedAt) rec.decodeStartedAt = now();
       try {
@@ -163,14 +205,14 @@
             done = true;
             img.onload = null;
             img.onerror = null;
-            if (signal) signal.removeEventListener('abort', onAbort);
+            taskSignal.removeEventListener('abort', onAbort);
             if (err) reject(err); else resolve();
           };
           const onAbort = () => {
             try { img.src = ''; } catch (_) {}
-            finish(new DOMException('Aborted', 'AbortError'));
+            finish(abortError());
           };
-          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          taskSignal.addEventListener('abort', onAbort, { once: true });
           img.decoding = 'async';
           // onload and cached-complete may both fire. Exactly one decode must
           // succeed before READY; a rejected decode is not a successful load.
@@ -187,23 +229,22 @@
           img.src = rec.url;
           if (img.complete && img.naturalWidth > 0) onLoaded();
         });
+        if (taskSignal.aborted) throw abortError();
         rec.state = 'READY';
         rec.readyAt = now();
         return rec;
       } catch (error) {
         if (error && error.name === 'AbortError') {
-          rec.state = rec.fetchedAt ? 'FETCHED' : 'UNLOADED';
+          if (isCurrent()) rec.state = rec.fetchedAt ? 'FETCHED' : 'UNLOADED';
           throw error;
         }
-        rec.state = 'ERROR';
-        rec.error = String(error && error.message || error);
+        if (isCurrent()) {
+          rec.state = 'ERROR';
+          rec.error = String(error && error.message || error);
+        }
         throw error;
-      } finally {
-        inFlight.delete(key);
       }
-    })();
-    inFlight.set(key, task);
-    return task;
+    });
   }
 
   function roster() {

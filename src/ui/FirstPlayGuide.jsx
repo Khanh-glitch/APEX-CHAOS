@@ -1281,7 +1281,8 @@ function tutorialLang() {
 // A safe menu is any shell screen outside a live battle, once boot has finished.
 function safeMenuNow() {
   if (!stageElement() || bootGateVisible() || battleVisible()) return false;
-  return currentScene() !== 'battle';
+  if (window.APEX_SCENE_TRANSITION?.active?.()) return false;
+  return ['home', 'mode', 'fighter'].includes(currentScene());
 }
 
 function requestTutorial(enable) {

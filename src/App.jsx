@@ -33,6 +33,8 @@ import SkinUnlockCelebration from './ui/SkinUnlockCelebration.jsx';
 import FreeBattleBeyondHud from './ui/FreeBattleBeyondHud.jsx';
 import BattlePauseOverlay from './ui/BattlePauseOverlay.jsx';
 import AaaVisualPolishController from './ui/AaaVisualPolishController.jsx';
+import BootRecovery from './ui/BootRecovery.jsx';
+import { withLoadDeadline } from './game/loadDeadline.js';
 import './game/botWave/wavePreviewEntry.css';
 
 const once = { loaded: false };
@@ -208,6 +210,7 @@ export default function App() {
   // Product music lifecycle is owned by productMusicAuthority. React keeps
   // only the single persistent element ref for diagnostics/fallback cleanup.
   const [gameReady, setGameReady] = useState(false);
+  const [bootError, setBootError] = useState(null);
 
   useEffect(() => {
     // In-battle hero rig intent (ONE authority, generated): the product asset
@@ -254,7 +257,7 @@ export default function App() {
     const boot = async () => {
       markBootPhase('boot-start');
       preloadRuntimeSources();
-      await injectApexEngine(scriptRef, engineSrc);
+      await withLoadDeadline(injectApexEngine(scriptRef, engineSrc), 45000, 'Game engine');
       if (cancelled) return;
       once.loaded = true;
       setGameReady(true);
@@ -265,8 +268,10 @@ export default function App() {
     };
 
     boot().catch((error) => {
+      if (cancelled) return;
       console.warn('[asset-loader] Boot failed.', error);
       document.body.dataset.apexBootError = 'true';
+      setBootError(error);
     });
 
     return () => {
@@ -661,12 +666,24 @@ export default function App() {
     const host = document.getElementById('gold-shell-host');
     if (!host || host.dataset.apexGoldMounted === '1') return;
     let cancelled = false;
+    const controller = new AbortController();
+    // Bound preparation only. Waiting for the player's START gesture has no
+    // deadline, and must never be mistaken for a failed network request.
+    const failBoot = (error) => {
+      if (cancelled) return;
+      cancelled = true;
+      controller.abort();
+      document.body.dataset.apexBootError = 'true';
+      setBootError(error);
+      console.warn('[gold-shell] Gold product shell mount failed.', error);
+    };
+    const preparationTimer = window.setTimeout(() => failBoot(new Error('Home preparation timed out')), 60000);
     const mountGoldShell = async () => {
       try {
         // Shop/Draw/selection save + shell authority (hub group) before mount.
         await loadDeferredGameRuntimes('arsenalHub');
         // The Gold document is executable product UI. Never pin stale HTML in a returning browser.
-        const response = await fetch(GOLD_SHELL_URL, { cache: 'no-cache' });
+        const response = await fetch(GOLD_SHELL_URL, { cache: 'no-cache', signal: controller.signal });
         if (!response.ok) throw new Error(`gold shell HTTP ${response.status}`);
         const html = await response.text();
         if (cancelled) return;
@@ -995,6 +1012,7 @@ export default function App() {
         startArt.src = startArtUrl;
         try { await startArt.decode(); } catch (_) {}
         if (cancelled) return;
+        window.clearTimeout(preparationTimer);
         await new Promise((resolve) => {
           if (cancelled) { resolve(); return; }
           const start = document.createElement('button');
@@ -1023,6 +1041,7 @@ export default function App() {
             // invisible hit surface intercepts the remaining pointer sequence.
             start.style.transition = 'none';
             start.style.opacity = '0';
+            if (document.activeElement === start) start.blur();
             start.setAttribute('aria-hidden', 'true');
             start.tabIndex = -1;
             try {
@@ -1065,17 +1084,21 @@ export default function App() {
           }catch(_){}
         });
         if (cancelled) return;
-        await window.APEX_SCENE_TRANSITION?.signalBootReady?.();
+        await withLoadDeadline(window.APEX_SCENE_TRANSITION?.signalBootReady?.(), 30000, 'Arena reveal');
+        if (cancelled) return;
+        host.querySelector('#freeBattle')?.focus({ preventScroll: true });
         // Publish state only after the complete boot handshake: setting this
         // earlier triggers the effect cleanup, setting cancelled=true while
         // Home preparation / START is still pending.
         setGoldReady(true);
       } catch (error) {
-        console.warn('[gold-shell] Gold product shell mount failed.', error);
+        failBoot(error);
+      } finally {
+        window.clearTimeout(preparationTimer);
       }
     };
     mountGoldShell();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); window.clearTimeout(preparationTimer); };
   }, [gameReady, goldReady]);
 
   useEffect(() => {
@@ -1116,6 +1139,7 @@ export default function App() {
 
   return (
     <>
+    {bootError && <BootRecovery />}
     <AaaVisualPolishController />
     <CosmeticLocker />
     <GoldMissionAccountHost />

@@ -1,4 +1,4 @@
-import {createHash} from 'node:crypto';
+import {goldSourceSha256} from './goldSourceIntegrity.mjs';
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..','gold-mission-account','src');
@@ -16,7 +16,7 @@ const original=Object.freeze({
  'assets/arena.jpg':'063eedbdfe9a5bd4dbd8674cb44d201b8071db45dc89ee7a1f3f0d9a482ff3a4',
 });
 for(const [file,expected] of Object.entries(original)){
- const hash=createHash('sha256').update(readFileSync(resolve(root,file))).digest('hex');
+ const hash=goldSourceSha256(file,readFileSync(resolve(root,file)));
  if(hash!==expected)throw new Error(`Gold visual source modified: ${file} ${hash} !== ${expected}`);
  console.log(`PASS EXACT OWNER GOLD ${file}`);
 }

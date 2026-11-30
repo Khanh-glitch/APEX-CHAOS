@@ -1,5 +1,8 @@
 # Runtime/Gold receipts hash bytes, so checkout line endings must be stable.
 *.js text eol=lf
+*.jsx text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
 *.mjs text eol=lf
 *.cjs text eol=lf
 *.html text eol=lf

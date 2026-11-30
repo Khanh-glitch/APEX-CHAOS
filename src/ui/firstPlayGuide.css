@@ -188,6 +188,85 @@ body:has(#apex-real-match-result) #apex-guide-open {
 }
 
 /* On-demand Help Sheet & First-Time Tutorial Prompt (Gold Tactical Modal) */
+.apex-tutorial-ask {
+  position: fixed;
+  z-index: var(--apex-z-coach, 2147480650);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  width: min(340px, calc(100vw - 16px));
+  min-height: 56px;
+  padding: 6px 10px;
+  color: var(--apex-bone, #f4efe4);
+  font: 600 12px/1.3 var(--apex-font-display, 'Oswald', sans-serif);
+  pointer-events: auto;
+}
+.apex-tutorial-ask button {
+  appearance: none;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--apex-line-gold, rgba(240, 185, 88, 0.54));
+  background: var(--apex-surface-control, #161a21);
+  color: var(--apex-gold-hi, #ffe29a);
+  font: 700 11px/1 var(--apex-font-display, 'Oswald', sans-serif);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.apex-tutorial-ask button:focus-visible {
+  outline: 2px solid var(--apex-focus-color, #ffd26b);
+  outline-offset: 2px;
+}
+body:is(.apex-scene-transition-active, .battle-hud-open, .battle-open, .battle-result) .apex-tutorial-ask {
+  visibility: hidden;
+  pointer-events: none;
+}
+.apex-help-sheet {
+  position: fixed;
+  z-index: var(--apex-z-help, 2147479000);
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px;
+  color: var(--apex-bone, #f4efe4);
+  font-family: var(--apex-font-display, 'Oswald', sans-serif);
+  pointer-events: auto;
+}
+.apex-help-toggle,
+.apex-help-replay {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--apex-line-gold, rgba(240, 185, 88, 0.54));
+  background: var(--apex-surface-control, #161a21);
+  color: var(--apex-gold-hi, #ffe29a);
+  font: 700 12px/1.3 var(--apex-font-display, 'Oswald', sans-serif);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.apex-help-replay { justify-content: center; }
+.apex-help-toggle:focus-visible,
+.apex-help-replay:focus-visible {
+  outline: 2px solid var(--apex-focus-color, #ffd26b);
+  outline-offset: 2px;
+}
+.apex-help-portrait-note {
+  margin: 12px 0 0;
+  color: #dfd8ca;
+  font: 500 12px/1.45 var(--apex-font-prose, 'Segoe UI', system-ui, sans-serif);
+}
 .apex-help-overlay {
   position: fixed;
   inset: 0;

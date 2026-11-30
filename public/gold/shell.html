@@ -1855,6 +1855,12 @@ body.battle-hud-open [data-apex-shell-stage="true"] *,body.battle-hud-open [data
 #battleTransition .bt-core b{color:#fff5e2;text-shadow:0 0 14px rgba(255,184,68,.3)}
 
 /* Reduced motion authority (OS + in-game APEX_SETTINGS) */
+#stage.motion-off *,#stage.motion-off *::before,#stage.motion-off *::after{
+  animation-duration:.01ms!important;animation-delay:0s!important;
+  animation-iteration-count:1!important;
+  transition-duration:.01ms!important;transition-delay:0s!important;
+  scroll-behavior:auto!important;
+}
 @media (prefers-reduced-motion:reduce){
   #stage.ready:not(.screen-mode):not(.screen-fighter) #freeBattle:not(:hover):not(:focus-visible) .ctaSweep{animation:none!important}
   .lockMechanismV6 .lockCoreV6::after,#stage .route:not(.is-locked)::before{transition:none!important}
@@ -3528,7 +3534,9 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
   const handoffBanner = document.getElementById('handoffBanner');
   const selectionPrompt = document.getElementById('selectionPrompt');
   const selectionCursorV6 = document.getElementById('selectionCursorV6');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduced = typeof window.__apexReducedMotion === 'boolean'
+    ? window.__apexReducedMotion
+    : matchMedia('(prefers-reduced-motion: reduce)').matches;
   const HEROES = (window.APEX_GOLD_ROSTER || {"newbot":{"name":"NEWBOT","tag":"COMBAT UNIT","accent":"#ff941f","portrait":"assets/placeholders/pick/cover/newbot.svg","art":""},"hunter":{"name":"HUNTER","tag":"MANTIS ASSASSIN","accent":"#96ca2d","portrait":"assets/placeholders/pick/cover/hunter.svg","art":"assets/placeholders/pick/pose/hunter.svg"},"crystala":{"name":"CRYSTALA","tag":"ANCIENT KEEPER","accent":"#a066f0","portrait":"assets/placeholders/pick/cover/crystala.svg","art":"assets/placeholders/pick/pose/crystala.svg"},"magnet":{"name":"MAGNET","tag":"FORCE CONTROLLER","accent":"#c7c5e9","portrait":"assets/placeholders/pick/cover/magnet.svg","art":"assets/placeholders/pick/pose/magnet.svg"},"frost":{"name":"FROST","tag":"FROZEN ARSENAL","accent":"#7ee8ff","portrait":"assets/placeholders/pick/cover/frost.svg","art":"assets/placeholders/pick/pose/frost.svg"},"mirror":{"name":"MIRROR","tag":"DUAL IDENTITY","accent":"#e9e5df","portrait":"assets/placeholders/pick/cover/mirror.svg","art":"assets/placeholders/pick/pose/mirror-runtime-opponent-ghost.svg"}});
   const WORLD_ART = {};
   const HERO_ORDER = (function productionRosterOrder(){
@@ -3573,10 +3581,10 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
     if(Math.abs(tx-cx)>.002||Math.abs(ty-cy)>.002) raf=requestAnimationFrame(tick);
   }
   function queueTick(){ if(!raf) raf=requestAnimationFrame(tick); }
-  if(!reduced){
-    stage.addEventListener('pointermove',e=>{if(!parallax)return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;queueTick()},{passive:true});
-    stage.addEventListener('pointerleave',()=>{tx=ty=0;queueTick()});
-  }
+  // Bind once, then consult the current setting so either preference can be
+  // changed during this session without retaining the old parallax policy.
+  stage.addEventListener('pointermove',e=>{if(!parallax)return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;queueTick()},{passive:true});
+  stage.addEventListener('pointerleave',()=>{if(!parallax)return;tx=ty=0;queueTick()});
 
   function attend(type){
     if(!motion||screen!=='home') return;
@@ -4448,8 +4456,25 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
     if(screen==='mode'){stage.classList.remove('mode-committing');modeCards.forEach(c=>c.classList.remove('is-selected','is-committing'));void setScreen('home')}
   }
   document.querySelectorAll('[data-flow-back]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();back()}));
-  window.APEX_GOLD_SET_MOTION=function(enabled){stage.classList.toggle('motion-off',enabled===false)};
-  if(window.__apexReducedMotion===true)stage.classList.add('motion-off');
+  window.APEX_GOLD_SET_MOTION=function(enabled){
+    reduced=enabled===false;
+    motion=!reduced;
+    parallax=!reduced;
+    if(reduced){
+      if(raf)cancelAnimationFrame(raf);
+      raf=0;
+      tx=ty=cx=cy=0;
+      stage.style.setProperty('--mx','0');
+      stage.style.setProperty('--my','0');
+      stage.classList.remove('hero-switch-impact','lock-impact');
+      stage.querySelectorAll('.hero-swap').forEach(node=>node.classList.remove('hero-swap'));
+      stage.querySelectorAll('.worldHeroBody').forEach(node=>{
+        try{node.getAnimations?.().forEach(animation=>animation.cancel());}catch(_){}
+      });
+    }
+    syncModes();
+  };
+  window.APEX_GOLD_SET_MOTION(!reduced);
 
   // OWNER LAW (R52, fewer forced steps in the Free Battle flow): a tap on the
   // backdrop leaves the current step. There is exactly ONE exit route — the same
@@ -4515,6 +4540,9 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
 
   addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey)return; const k=e.key.toLowerCase();
+    // The focused native START button owns Enter/Space while the boot door
+    // intentionally holds SEALED. Cancelling here suppresses its native click.
+    if(e.target?.closest?.('#apex-boot-start'))return;
     if(window.APEX_SCENE_TRANSITION?.active?.()){e.preventDefault();return}
     if(screen==='battle'){
       // While the post-match Result Summary iframe is open, never intercept or abort it.
@@ -4598,6 +4626,7 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
       this.anchor={x:this.side==='p1'?this.w*.79:this.w*.21,y:this.h*.875};
     }
     burst(power=1){
+      if(stage.classList.contains('motion-off'))return;
       const count=Math.round(26+power*30);
       for(let i=0;i<count;i++)this.spawn(true);
       this.burstBoost=Math.min(1.2,this.burstBoost+.85);
@@ -4695,10 +4724,20 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
 
   let raf=0, runtimePaused=!!window.__APEX_PARENT_RUNTIME_PAUSED;
   const sparksVisible=()=>!runtimePaused&&!document.hidden
+    &&!stage.classList.contains('motion-off')
     &&stage.classList.contains('screen-fighter')
     &&!document.body.classList.contains('battle-hud-open');
   function reconcileSparks(){
-    if(!sparksVisible()){if(raf)cancelAnimationFrame(raf);raf=0;return;}
+    if(!sparksVisible()){
+      if(raf)cancelAnimationFrame(raf);raf=0;
+      if(stage.classList.contains('motion-off')){
+        Object.values(emitters).forEach(em=>{
+          em.particles.length=0;em.idleCarry=0;em.burstBoost=0;
+          em.ctx.clearRect(0,0,em.w,em.h);
+        });
+      }
+      return;
+    }
     if(!raf){
       const now=performance.now();
       Object.values(emitters).forEach(em=>{em.last=now;});
@@ -4918,7 +4957,11 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
     if (!deck || !head || !roster) return;
     var cursor = document.getElementById('selectionCursorV6');
     var meta = head.querySelector('.selectionMeta');
-    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function reducedMotionNow() {
+      return typeof window.__apexReducedMotion === 'boolean'
+        ? window.__apexReducedMotion
+        : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
 
     var pager = document.createElement('div');
     pager.className = 'apexRosterPager';
@@ -4990,7 +5033,7 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
     function goTo(p, instant) {
       var st = starts(); pages = st.length;
       p = Math.max(0, Math.min(pages - 1, p));
-      roster.scrollTo({ left: st[p], behavior: instant || reduced ? 'auto' : 'smooth' });
+      roster.scrollTo({ left: st[p], behavior: instant || reducedMotionNow() ? 'auto' : 'smooth' });
       page = p;
       requestAnimationFrame(sync);
     }

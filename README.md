@@ -98,13 +98,23 @@ Compiles and bundles the optimized production web assets into the `dist/` direct
 pnpm preview
 ```
 
+Run the regression suite and verify the finished release inventory:
+```bash
+pnpm test
+pnpm verify:release
+```
+The build checks authored HTML/CSS dependencies and the dynamically loaded runtime graph, then records a SHA256 inventory after the final UI compilation. Verification rejects missing, added, or changed files. The source receipt includes the Git revision and a fingerprint of any uncommitted changes.
+
 ### 3. Packaging for itch.io HTML5
 ```bash
 pnpm package:itch
 ```
 - Builds the game and creates a nested-path-compatible `dist-itch-html5/` distribution along with a Git SHA verification receipt.
-- **To upload to itch.io:** Zip the **contents** of `dist-itch-html5/` (ensuring `index.html` sits directly at the root of the ZIP file) and upload it to your [itch.io project dashboard](https://realbae.itch.io/apex-chaos).
+- Creates `APEX-CHAOS-itch-html5.zip` with `index.html` at the archive root. Every entry is checked against CRC32 and the release SHA256 inventory before the ZIP is finalized.
+- **To upload to itch.io:** Upload that ZIP to your [itch.io project dashboard](https://realbae.itch.io/apex-chaos).
 - *Remember: Committing to GitHub does not automatically publish to itch.io.*
+
+See [release readiness](docs/RELEASE_READINESS.md) for the scope of this candidate, validation commands, and the remaining publication checks.
 
 ---
 

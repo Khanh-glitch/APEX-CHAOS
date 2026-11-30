@@ -6,9 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "node tools/buildGoldMissionAccount.mjs && node tools/buildResultGold.mjs && node tools/buildGoldBattleComponent.mjs && vite --host 0.0.0.0 --port 5173",
-    "build": "node tools/buildResultGold.mjs && node tools/buildGoldBattleComponent.mjs && node tools/assetAudit.mjs && vite build && node tools/generatePublicAssetManifest.cjs dist/asset-manifest.json && node tools/pruneShippingDist.mjs && node tools/buildGoldMissionAccount.mjs --dist",
+    "build": "node tools/buildResultGold.mjs && node tools/buildGoldBattleComponent.mjs && node tools/assetAudit.mjs && vite build && node tools/generatePublicAssetManifest.cjs dist/asset-manifest.json && node tools/pruneShippingDist.mjs && node tools/buildGoldMissionAccount.mjs --dist && node tools/verifyRelease.mjs --write dist",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "package:itch": "pnpm build && node tools/packItchPortable.mjs"
+    "package:itch": "pnpm build && node tools/packItchPortable.mjs && node tools/createItchZip.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify:release": "node tools/verifyRelease.mjs dist",
+    "verify:itch": "node tools/verifyRelease.mjs dist-itch-html5"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.3.0",

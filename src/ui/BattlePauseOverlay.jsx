@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { containDialogFocus } from './dialogFocus.js';
 import './battlePauseOverlay.css';
 
 const COPY = {
@@ -243,6 +244,8 @@ export default function BattlePauseOverlay() {
   const confirmTimerRef = useRef(0);
   const resumeBtnRef = useRef(null);
   const triggerBtnRef = useRef(null);
+  const dialogRef = useRef(null);
+  const returnFocusRef = useRef(null);
 
   const clearConfirm = useCallback(() => {
     if (confirmTimerRef.current) {
@@ -254,6 +257,7 @@ export default function BattlePauseOverlay() {
 
   const applyEnginePause = useCallback((nextOpen, silent = false) => {
     const shouldPause = Boolean(nextOpen) && isLivePausableBattle();
+    if (shouldPause && !openRef.current) returnFocusRef.current = document.activeElement;
     openRef.current = shouldPause;
     window.__apexBattlePaused = shouldPause;
     document.body?.classList?.toggle('apex-battle-paused', shouldPause);
@@ -416,19 +420,23 @@ export default function BattlePauseOverlay() {
         event.preventDefault();
         event.stopImmediatePropagation();
         applyEnginePause(false);
-        try { document.activeElement?.blur?.(); } catch { /* ignore */ }
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [applyEnginePause]);
 
-  // Move focus cleanly into dialog on open
+  // A paused match is a true modal: Tab cannot reach live controls behind it.
+  // The trigger remounts on close, so resolve the return target at cleanup time.
   useEffect(() => {
-    if (open) {
-      resumeBtnRef.current?.focus?.({ preventScroll: true });
-    }
-    return () => clearConfirm();
+    if (!open) return undefined;
+    const releaseFocus = containDialogFocus(dialogRef.current, {
+      initialFocus: resumeBtnRef.current,
+      restoreFocus: () => returnFocusRef.current?.isConnected
+        && returnFocusRef.current !== document.body
+        ? returnFocusRef.current : triggerBtnRef.current,
+    });
+    return () => { releaseFocus(); clearConfirm(); };
   }, [open, clearConfirm]);
 
   const armOrRun = (action, run) => {
@@ -500,8 +508,10 @@ export default function BattlePauseOverlay() {
 
       {open && (
         <div
+          ref={dialogRef}
           className="apex-battle-pause"
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-labelledby="apex-bp-title"
           data-apex-no-localize=""
