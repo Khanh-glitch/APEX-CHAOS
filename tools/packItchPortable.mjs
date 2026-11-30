@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyReleaseManifest, writeReleaseManifest } from './releaseIntegrity.mjs';
-import { assertResultFramePortability } from './itchPortability.mjs';
+import { assertResultFramePortability, assertShellPortability, assertArenaMaterialPortability } from './itchPortability.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const INPUT = path.join(ROOT, 'dist');
 const OUTPUT = path.join(ROOT, 'dist-itch-html5');
@@ -83,6 +83,8 @@ for (const canary of postBaseCanaries) {
 // Result URLs now append a runtime revision. Exercise all resolver branches
 // under a real nested mount instead of assuming the old unversioned spelling.
 assertResultFramePortability(fs.readFileSync(path.join(OUTPUT, 'game/gold/goldProductBridge.js'), 'utf8'));
+assertShellPortability(fs.readFileSync(path.join(OUTPUT, 'gold/shell.html'), 'utf8'));
+assertArenaMaterialPortability(fs.readFileSync(path.join(OUTPUT, 'game/evolution/apexEvolutionArenas.js'), 'utf8'));
 
 // Asserted copy-only transforms for dual-context resolvers:
 // productAssetRuntime normalizes every URL against window.location (the

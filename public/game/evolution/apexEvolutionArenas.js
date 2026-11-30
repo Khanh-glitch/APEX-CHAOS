@@ -19,7 +19,7 @@
   const HUD = () => g.APEX_EVOLUTION_HUD;
   const AU = () => g.APEX_EVOLUTION_AUDIO;
 
-  const MAT = '/assets/evolution/materials/';
+  const MAT = 'assets/evolution/materials/';
   const ARENA_CATALOG = [
     { id: 'scrap_foundry', name: 'SCRAP BASIN FOUNDRY', shortName: 'FOUNDRY', accent: '#ff941f', secondary: '#ff4d29', bgBase: '#171b21', material: 'rust_steel.jpg', tint: '#3a2a20', desc: 'Molten slag trenches, a central Solar Forge vent (+25% burn to passing shots) and twin electromagnetic bumper pylons.', events: 'FORGE VENT · SLAG TIDE' },
     { id: 'cryo_vault', name: 'CRYO-TURBINE VAULT', shortName: 'CRYO VAULT', accent: '#5ce1ff', secondary: '#90f1ff', bgBase: '#111a26', material: 'ice_surface.jpg', tint: '#1a3a52', desc: 'A live cryo rotor beneath frosted glass. Shatter Coolant Cores to open Glacial Drift zones; the rotor vents a freezing gust on a cycle.', events: 'COOLANT CORES · ROTOR GUST' },
@@ -38,10 +38,9 @@
   let reflSprite = null;
   const matImgs = {};
   function materialUrl(name) {
-    const base = typeof g.__APEX_APP_ROOT__ === 'string' && g.__APEX_APP_ROOT__
-      ? g.__APEX_APP_ROOT__.replace(/\/$/, '')
-      : '';
-    return base + MAT + name;
+    if (typeof g.APEX_APP_URL === 'function') return g.APEX_APP_URL(MAT + name);
+    const base = g.APEX_APP_ENTRY_BASE || g.__APEX_APP_ROOT__ || new URL('./', g.location.href).href;
+    return new URL(MAT + name, base.endsWith('/') ? base : base + '/').href;
   }
   function material(name) {
     if (!name) return null;

@@ -3745,6 +3745,7 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
       return t&&stage.contains(t)&&(a.playState==='running'||a.playState==='pending');
     });
     frozenStageAnimations.forEach(a=>{try{a.pause()}catch(_){}});
+    if(stage.contains(document.activeElement))document.activeElement.blur?.();
     stage.setAttribute('inert','');
     stage.setAttribute('aria-hidden','true');
     window.dispatchEvent(new CustomEvent('apex-parent-runtime-pause'));
@@ -3771,11 +3772,15 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
   let battleHudHtmlCache='';
   let battleHudFetchPromise=null;
   function resolveBattleHudUrl(){
-    const rawRoot=typeof window.__APEX_APP_ROOT__==='string'?window.__APEX_APP_ROOT__:'/';
-    const root=rawRoot.endsWith('/')?rawRoot:(rawRoot+'/');
     const rev=typeof window.APEX_ARSENAL_RUNTIME_REVISION==='string'&&window.APEX_ARSENAL_RUNTIME_REVISION
       ?('?v='+encodeURIComponent(window.APEX_ARSENAL_RUNTIME_REVISION)):'';
-    return root+'gold/battle-hud.html'+rev;
+    // Use the entry authority before the Gold <base>; never assume origin '/'.
+    // App-relative input also survives the portable package's URL transforms.
+    try{if(typeof window.APEX_APP_URL==='function')return window.APEX_APP_URL('gold/battle-hud.html'+rev);}catch(_){}
+    try{if(window.APEX_APP_ENTRY_BASE)return new URL('gold/battle-hud.html'+rev,window.APEX_APP_ENTRY_BASE).href;}catch(_){}
+    // Standalone Gold and mounted shells both resolve sibling documents here.
+    try{return new URL('battle-hud.html'+rev,document.baseURI).href;}catch(_){}
+    return 'battle-hud.html'+rev;
   }
   function loadBattleHudHtml(){
     if(battleHudHtmlCache)return Promise.resolve(battleHudHtmlCache);
@@ -4802,11 +4807,12 @@ html[data-apex-motion="reduced"] .flowBackBtn::after{transition:none!important}
   let donorObjectUrl='';
   let luckyOwnsParentPause=false;
   function buildLuckyDonorURL(){
-    const rawRoot=typeof window.__APEX_APP_ROOT__==='string'?window.__APEX_APP_ROOT__:'/';
-    const root=rawRoot.endsWith('/')?rawRoot:(rawRoot+'/');
     const rev=typeof window.APEX_ARSENAL_RUNTIME_REVISION==='string'&&window.APEX_ARSENAL_RUNTIME_REVISION
       ?('?v='+encodeURIComponent(window.APEX_ARSENAL_RUNTIME_REVISION)):'';
-    return root+'gold/lucky-draw.html'+rev;
+    try{if(typeof window.APEX_APP_URL==='function')return window.APEX_APP_URL('gold/lucky-draw.html'+rev);}catch(_){}
+    try{if(window.APEX_APP_ENTRY_BASE)return new URL('gold/lucky-draw.html'+rev,window.APEX_APP_ENTRY_BASE).href;}catch(_){}
+    try{return new URL('lucky-draw.html'+rev,document.baseURI).href;}catch(_){}
+    return 'lucky-draw.html'+rev;
   }
   function setLuckyFrameSuspended(flag){
     try{frame?.contentWindow?.APEX_LUCKY_SET_SUSPENDED?.(!!flag);}catch(_){}
