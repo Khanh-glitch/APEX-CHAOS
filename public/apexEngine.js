@@ -630,7 +630,7 @@ var Fighter = class Fighter {
         if (this.hp <= 0 && !this.killSoundPlayed) {
             this.killSoundPlayed = true;
             playFighterSound(this, 'death');
-            triggerSlowMoFinish();
+            if(!window.APEX_ARSENAL?.state?.mobileTour)triggerSlowMoFinish();
         }
         updateHUD();
     }

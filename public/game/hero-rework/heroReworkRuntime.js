@@ -115,7 +115,7 @@
   };
 
   function livingBodies(ct) {
-    return (ct.bodies || []).filter((b) => b && b.hp > 0);
+    return (ct?.bodies || []).filter((b) => b && b.hp > 0);
   }
   HR.getTargetableBodies = function (ct) { return livingBodies(ct || { bodies: [] }); };
   HR.getPickupActors = function (ct) { return livingBodies(ct || { bodies: [] }); };
@@ -174,6 +174,10 @@
 
   function enemyOf(ct) {
     if (!M || !ct) return null;
+    if(globalScope.APEX_ARSENAL?.state?.mobileTour){
+      const body=globalScope.APEX_QUEST_MULTI_ACTOR_CORE?.nearestEnemy(ct.anchor,globalScope.fighters||[]);
+      return combatantOfBody(body);
+    }
     return M.combatants[0] === ct ? M.combatants[1] : M.combatants[0];
   }
 
@@ -228,6 +232,7 @@
         }
       },
       tryCast(slot, source) {
+        if(globalScope.APEX_MOBILE_TOUR?.paused())return {ok:false,reason:'tour-intermission'};
         const input = normalizeCastInput(ct, source);
         const s = ct.skills[slot];
         if (!s) return { ok: false, reason: 'no-skill' };
@@ -373,6 +378,13 @@
       aiCastPlan: {},
       p1Queue: [],
     };
+    if(globalScope.APEX_ARSENAL?.state?.mobileTour){
+      // Extra NPCs are native, uniquely identified facades. Quest collision
+      // resolves all physical pairs; the two full hero kits remain P1/P2.
+      for(let i=2;i<fighters.length;i++){
+        const ct=makeCombatant(i,fighters[i],null);ct.combatantId='tour-'+fighters[i].id;M.combatants.push(ct);
+      }
+    }
     M.api = makeApi();
     AIL.bus.emit('ReworkMatchInstall', {
       p1: M.combatants[0].heroId, p2: M.combatants[1].heroId,
@@ -418,7 +430,9 @@
 
       enemyOf,
       ownBodies: (ct) => livingBodies(ct),
-      enemyBodies: (ct) => livingBodies(enemyOf(ct)),
+      enemyBodies: (ct) => globalScope.APEX_ARSENAL?.state?.mobileTour
+        ? M.combatants.filter(other=>other.anchor.questTeam!==ct.anchor.questTeam).flatMap(livingBodies)
+        : livingBodies(enemyOf(ct)),
       allBodies: () => (M ? M.combatants.flatMap((ct) => livingBodies(ct)) : []),
       ownsBody: (ct, body) => !!body && !!ct && ct.bodies.includes(body),
       combatantOfBody,
@@ -2216,7 +2230,7 @@
     // Sole MAGNET presentation clock. Both production frame paths enter this
     // seam, so neither an AQ.step-only wrapper nor a second rAF clock exists.
     globalScope.APEX_MAGNET_PRESENTATION?.tick(dt);
-    separateExtraBodies(dt);
+    if(!globalScope.APEX_ARSENAL?.state?.mobileTour)separateExtraBodies(dt);
     // SLIME child lifecycle.
     for (const ct of M.combatants) {
       for (let i = ct.bodies.length - 1; i >= 0; i--) {
@@ -3858,8 +3872,9 @@
     const baseStart = globalScope.startArsenalBattleMode;
     if (baseStart && !baseStart.__hrWrapped) {
       const wrapped = function startArsenalBattleModeHR(p1, p2, options) {
+        if(options?.mobileTour&&globalScope.APEX_MOBILE_TOUR?.admit(options.mobileTour))teardownMatch();
         const out = baseStart.call(this, p1, p2, options);
-        if (out) installMatch();
+        if (out) {installMatch();if(globalScope.APEX_ARSENAL?.state?.mobileTour)globalScope.APEX_MOBILE_TOUR.afterInstall();}
         return out;
       };
       wrapped.__hrWrapped = true;
@@ -3868,9 +3883,9 @@
 
     const baseExit = globalScope.exitArsenalBattleMode;
     if (baseExit && !baseExit.__hrWrapped) {
-      const wrapped = function exitArsenalBattleModeHR() {
+      const wrapped = function exitArsenalBattleModeHR(...args) {
         teardownMatch();
-        return baseExit.call(this);
+        return baseExit.apply(this,args);
       };
       wrapped.__hrWrapped = true;
       globalScope.exitArsenalBattleMode = wrapped;
@@ -3880,11 +3895,12 @@
     if (AQ && AQ.step && !AQ.step.__hrWrapped) {
       const baseStep = AQ.step;
       const wrappedStep = function aqStepHR(dt) {
-        if (tutorialPauseActive()) return;
+        if (tutorialPauseActive()||globalScope.APEX_MOBILE_TOUR?.paused()) return;
         hrPreTick(dt);
         baseStep(dt);
         hrPostTick(dt);
         settleRubberDebts();
+        globalScope.APEX_MOBILE_TOUR?.afterFrame(dt);
       };
       wrappedStep.__hrWrapped = true;
       AQ.step = wrappedStep;
@@ -3895,11 +3911,12 @@
       const baseUpdateFn = globalScope.update;
       const wrappedUpdate = function updateHR(dt) {
         if (globalScope.gameState === 'ARSENAL' && M) {
-          if (tutorialPauseActive()) return;
+          if (tutorialPauseActive()||globalScope.APEX_MOBILE_TOUR?.paused()) return;
           hrPreTick(dt);
           baseUpdateFn(dt);
           hrPostTick(dt);
           settleRubberDebts();
+          globalScope.APEX_MOBILE_TOUR?.afterFrame(dt);
           return;
         }
         return baseUpdateFn(dt);

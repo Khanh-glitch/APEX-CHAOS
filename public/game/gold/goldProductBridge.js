@@ -982,18 +982,19 @@
     const questReflexPreview=pick && pick.mode==='quest-reflex-preview';
     const questPreview=questFirstWake||questFirstWakeStory||questScrapSwarmStory||questWeaponRainStory||questBreakerChargeStory||questBreachStory||questRivetStory||questTotStory||questReflexPreview;
     const mode = questPreview || (pick && pick.mode === 'bot') ? 'BOT' : 'LOCAL';
+    const mobileTour=!questPreview&&mode==='BOT'&&/(?:^\?|&)apexMobileCore=tour(?:&|$)/.test(window.location.search);
     // Quest story pilots canonical NEWBOT/ROBOT, never a chosen combat hero.
     // Free Battle still uses its ordinary separate character picker.
-    const p1Shell = questPreview ? 'newbot'
+    const p1Shell = questPreview||mobileTour ? 'newbot'
       : String((pick && pick.p1) || 'newbot').toLowerCase();
     // BOT OPPONENT = ONE TRUTH: the production CPU identity, never a second
     // hardcoded presentation identity.
-    const p2Shell = questPreview ? 'newbot'
+    const p2Shell = mobileTour ? 'hunter' : questPreview ? 'newbot'
       : mode === 'BOT' ? BRIDGE.botOpponentShellKeyFor(p1Shell)
       : String((pick && pick.p2) || 'newbot').toLowerCase();
     const p1 = PRODUCTION_ID_BY_SHELL_KEY[p1Shell] || 'ROBOT';
     const p2 = PRODUCTION_ID_BY_SHELL_KEY[p2Shell] || 'ROBOT';
-    if (window.APEX_GOLD_LOCKED && (window.APEX_GOLD_LOCKED(p1Shell) || window.APEX_GOLD_LOCKED(p2Shell))) return false;
+    if (window.APEX_GOLD_LOCKED && (window.APEX_GOLD_LOCKED(p1Shell) || (!mobileTour&&window.APEX_GOLD_LOCKED(p2Shell)))) return false;
     // Owner R2 P0-B: no battle may pair a fighter with itself. Quest is the only exception.
     if (!questPreview && p1 === p2) return false;
     clearGoldResult();
@@ -1007,7 +1008,7 @@
       // load arsenalShellSelectRuntime creates APEX_ARSENAL_SHELLS and its
       // pending-selection state. Writing those fields before the script exists
       // makes the flow timing-dependent and lets slow loads erase the handoff.
-      const loaded = await ensureSelectedBattleRuntimes([p1Shell, p2Shell], { quest: Boolean(questPreview) });
+      const loaded = await ensureSelectedBattleRuntimes([p1Shell, p2Shell], { quest: Boolean(questPreview||mobileTour) });
       if (!loaded || sessionToken !== battleSessionToken || !hudMounted || !battleLiveRunning) {
         battleLiveRunning = false;
         return false;
@@ -1028,7 +1029,7 @@
       window.__apexArsenalFreeBattle = mode !== 'BOT';
       window.p1Selection = p1Type;
       window.p2Selection = p2Type;
-      window.__apexArsenalSelectPending = !questPreview;
+      window.__apexArsenalSelectPending = !questPreview&&!mobileTour;
 
       // The Gold shell already published the music-off battle surface. From
       // here the bridge starts only the real engine + presentation projection.
@@ -1059,7 +1060,7 @@
       // Gold-hosted status is set BEFORE startMatch so every fallback branch
       // knows it must never resurrect the legacy selection surface.
       window.__apexGoldBattleHosted = true;
-      if (!questPreview && typeof window.startMatch !== 'function') {
+      if (!questPreview&&!mobileTour && typeof window.startMatch !== 'function') {
         console.warn('[gold-bridge] startMatch unavailable; battle did not start.');
         battleLiveRunning = false;
         window.__apexGoldBattleHosted = false;
@@ -1068,7 +1069,7 @@
       // CP04 playtest alone uses the opt-in Quest entry. Both modes still
       // resolve through the ONE real Arsenal startArsenalBattleMode and the
       // same Gold READY contract; no second battle engine or fake art scene.
-      const started = questPreview ? (() => {
+      const started = mobileTour ? window.APEX_MOBILE_TOUR?.start()===true : questPreview ? (() => {
         window.__APEX_QUEST_DEV = true;
         try { return (questReflexPreview
           ? window.__apexQuestReflexStart?.()
@@ -1090,6 +1091,7 @@
         finally { delete window.__APEX_QUEST_DEV; }
       })() : await Promise.resolve(window.startMatch());
       if (started !== true || sessionToken !== battleSessionToken || !hudMounted || !battleLiveRunning) {
+        if(mobileTour){window.exitArsenalBattleMode?.({goldHosted:true,silentGoldExit:true});window.APEX_MOBILE_TOUR?.close();}
         console.warn('[gold-bridge] production match start did not reach READY.');
         battleLiveRunning = false;
         window.__apexGoldBattleHosted = false;
@@ -1208,7 +1210,7 @@
   BRIDGE.pressSkill = function pressSkill(pi, ai, sourceMeta) {
     if (window.__apexBattlePaused) return false;
     const quest=window.APEX_ARSENAL?.state;
-    if (quest?.over) return false;
+    if (quest?.over||window.APEX_MOBILE_TOUR?.paused()) return false;
     if(quest?.questBreachEncounter===true){
       // Only one human skill pair during Quest. Gold touch cards follow the
       // same recipient/skill executor as keyboard J/K after a withdrawal.
@@ -1802,7 +1804,7 @@
         hp: group.reduce((sum, actor) => sum + Math.max(0, Number(actor.hp) || 0), 0),
         maxHp: group.reduce((sum, actor) => sum + Math.max(0, Number(actor.maxHp) || 0), 0)
       } : null;
-      const teamName = group ? (i===0?'NEWBOT':(state?.questReflex?'T.O.T':'SCRAP')) : null;
+      const teamName = group ? (i===0?'NEWBOT':state?.mobileTour&&f?.name==='HUNTER'?'HUNTER':(state?.questReflex?'T.O.T':'SCRAP')) : null;
       sides.push({
         hp: teamVitals ? teamVitals.hp : ((vitals && Number.isFinite(vitals.hp)) ? vitals.hp : vitalsFallback.hp),
         maxHp: teamVitals ? teamVitals.maxHp : ((vitals && Number.isFinite(vitals.maxHp)) ? vitals.maxHp : vitalsFallback.maxHp),

@@ -7,7 +7,7 @@
   const enabled=()=>/(?:^\?|&)apexMobileCore=(?:flick|tour|1)(?:&|$)/.test(root.location.search);
   const active=(m=live)=>!!(m&&m.state===root.APEX_ARSENAL?.state&&m.state.active&&!m.state.over&&
     !m.state.labMode&&(!m.state.questMultiActor||m.state.mobileTour)&&m.state.battleMode==='BOT'&&
-    root.gameState==='ARSENAL'&&!root.__apexBattlePaused&&!root.document.hidden&&m.body.hp>0&&!m.body.withdrawn);
+    root.gameState==='ARSENAL'&&!root.__apexBattlePaused&&!root.APEX_MOBILE_TOUR?.paused()&&!root.document.hidden&&m.body.hp>0&&!m.body.withdrawn);
   const blocked=f=>!!(f.data?.positionLocked||f.data?.__hrHoldBody||f.hardCC?.()||
     f.hasStatus?.('push')||f.hasStatus?.('root')||root.APEX_HERO_REWORK?.AIL?.StatusResolver?.has?.(f,'ROOT'));
   function release(m){
@@ -54,6 +54,7 @@
     if(!m.charges){m.rejected++;return false}
     body.setDir(p.x,p.y);m.charges--;m.casts++;
     m.spentAt=Number(m.state.time)||0;m.spentX=body.x;m.spentY=body.y;
+    root.APEX_MOBILE_TOUR?.onFlick(body);
     return true;
   }
   // Genuine wall response + meaningful displacement, not repeated edge contact.
@@ -61,7 +62,7 @@
     const m=live;if(!m||m.body!==body||!active(m)||!ordinaryAllowed||blocked(body)||
       !side||body.data?.wallInteractionBlocked||m.charges>=m.capacity)return false;
     if((Number(m.state.time)||0)-m.spentAt<RULES.minRechargeSec||Math.hypot(body.x-m.spentX,body.y-m.spentY)<RULES.minTravel)return false;
-    m.charges=m.capacity;m.recharges++;return true;
+    m.charges=m.capacity;m.recharges++;root.APEX_MOBILE_TOUR?.onBounce(body);return true;
   }
   function setCapacity(n){
     const m=live;if(!m||!m.state.mobileTour)return false;

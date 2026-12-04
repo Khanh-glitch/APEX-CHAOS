@@ -141,6 +141,7 @@
     const random = typeof rng === 'function' ? rng : (AQ.rng || Math.random);
     // Quest E01–E08 remains T1/T2-only, but now selects from registry
     // rather than excluding valid V4.3 specials on a fake handgun-only list.
+    if(AQ.state?.mobileTour){const id=window.APEX_MOBILE_TOUR?.weapon(random);if(id)return id;}
     if(isQuestWeaponContext())return chooseQuestWeapon(random,false);
     const ids = (CFG.GUN_REGISTRY || []).map((e) => e.id);
     if (!ids.length) return 'PISTOL';
@@ -260,6 +261,7 @@
   function selectSpawnWeapon(rng) {
     const forced=ownerBotForcedWeapon();if(forced)return forced;
     const random = typeof rng === 'function' ? rng : (AQ.rng || Math.random);
+    if(AQ.state?.mobileTour){const id=window.APEX_MOBILE_TOUR?.weapon(random);if(id)return id;}
     if(isQuestWeaponContext())return chooseQuestWeapon(random,false);
     if (CFG.selectOffensiveWeapon) return CFG.selectOffensiveWeapon(random).id;
     const ids = (CFG.OFFENSIVE_WEAPON_IDS || CFG.P0_WEAPON_IDS).filter((id) => id !== 'SWIRL_SHIELD' && id !== 'TOWER_SHIELD');
@@ -288,7 +290,7 @@
       &&slot.questStage==='E08_STORMBREAKER'
       &&slot.questPickupOwner==='T.O.T'
       &&AQ.state.questTotStormNative?.snapshot?.().slotId===slot.id;
-    if(isQuestWeaponContext()&&!slot.questNarrativeOnly
+    if(isQuestWeaponContext()&&!AQ.state?.mobileTour&&!slot.questNarrativeOnly
       &&!e08NativeStorm&&!questTierAllowed(slot.weaponId)){
       log('QUEST_RARITY_DENIED',String(slot.weaponId));
       slot.weaponId='PISTOL';

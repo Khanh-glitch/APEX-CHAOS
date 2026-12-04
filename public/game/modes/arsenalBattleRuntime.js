@@ -210,7 +210,7 @@
       const st = (typeof gameState !== 'undefined' && gameState === 'ARSENAL') ? (AQ.state || null) : null;
       if (!st || !(amount > 0)) return baseTakeDamage.call(this, amount, source, label, statusDamage);
       const isWeapon = String(label || '').startsWith('arsenal-');
-      let scaled = amount;
+      let scaled = st.mobileTour ? window.APEX_MOBILE_TOUR.modifyDamage(amount,source,this,label) : amount;
       let mech = null;
       if (!isWeapon) {
         mech = nativeMechanic(label, statusDamage);
@@ -224,7 +224,7 @@
         const mult=exactQuestHit?1:(
           CFG.NATIVE_ARSENAL_MULT[mech]!=null
             ?CFG.NATIVE_ARSENAL_MULT[mech]:CFG.NATIVE_ARSENAL_MULT.default);
-        scaled=amount*mult;
+        scaled*=st.mobileTour&&String(label||'').startsWith('tour-evolution-')?1:mult;
       }
       // Lab: temporary HP headroom lets the unmodified engine resolve the
       // ENTIRE real hit (including lethal-equivalent damage, HUD, VFX and
@@ -234,6 +234,7 @@
       const before = this.hp;
       const out = baseTakeDamage.call(this, scaled, source, label, statusDamage);
       const dealt = Math.max(0, before - this.hp);
+      if(st.mobileTour&&dealt>0)window.APEX_MOBILE_TOUR.onDamage(this,source,label,dealt);
       // Result ledger observes ACCEPTED native HP deltas, never a theoretical
       // projectile's base damage or an expired shield/immune hit.
       if(!st.labMode&&!st.questMultiActor&&dealt>0)st.resultLedger?.onDamage?.(
@@ -795,7 +796,9 @@
     const HRW = window.APEX_HERO_REWORK;
     const aqKO = (f) => (HRW && HRW.bodyKO) ? HRW.bodyKO(f) : (f.hp <= 0);
     const aqHp = (f) => (HRW && HRW.bodyHudHp) ? HRW.bodyHudHp(f).hp : f.hp;
-    if (state.questMultiActor && !state.over && !state.labMode && window.APEX_QUEST_MULTI_ACTOR_CORE) {
+    if (state.mobileTour) {
+      // Chapter outcome is resolved after the native Hero Rework post-tick.
+    } else if (state.questMultiActor && !state.over && !state.labMode && window.APEX_QUEST_MULTI_ACTOR_CORE) {
       const Q = window.APEX_QUEST_MULTI_ACTOR_CORE;
       // E01 can only reach the RIVET hold after genuine PISTOL + J/K receipts;
       // no two-team KO rule may auto-complete this tutorial encounter.
@@ -1513,7 +1516,7 @@
     if (AQ.state?.questMultiActor) {
       for (let i = 2; i < fighters.length; i++) {
         const f = fighters[i];
-        if (f) { window.APEX_RETAINED_PRESENTATION?.prepare(f); f.draw(ctx); }
+        if (f && (!AQ.state.mobileTour||f.hp>0)) { window.APEX_RETAINED_PRESENTATION?.prepare(f); f.draw(ctx); }
       }
       // The original Gold HUD already gives two team totals and one
       // independent segment per fighter. Suppress redundant developer IDs
@@ -1693,6 +1696,8 @@
   let lastShells = null;
 
   function startArsenalBattleMode(p1Name, p2Name, options = {}) {
+    const mobileTour=options.mobileTour!=null&&window.APEX_MOBILE_TOUR?.admit(options.mobileTour)===true&&p1Name==='ROBOT'&&p2Name==='HUNTER';
+    if(options.mobileTour!=null&&!mobileTour)return false;
     const shells = window.APEX_ARSENAL_SHELLS || null;
     const want1 = p1Name || (lastShells && lastShells[0]) || null;
     const want2 = p2Name || (lastShells && lastShells[1]) || null;
@@ -1712,7 +1717,7 @@
         if (!shells.isVisible(want1) || !shells.isVisible(want2)) return false;
       } else {
         if (!shells.isPlayable(want1) || !shells.isPlayable(want2)) return false;
-        if (!options.adminLab && (!shells.canPublicSelect(want1) || !shells.canPublicSelect(want2))) return false;
+        if (!options.adminLab && (!shells.canPublicSelect(want1) || (!mobileTour&&!shells.canPublicSelect(want2)))) return false;
       }
       const p1 = shells.typeFor(want1);
       const p2 = shells.typeFor(want2);
@@ -1833,7 +1838,9 @@
     if((options.questBreachWaves||options.questBreachProgression)&&!breachStory)return false;
     const breachActive=breachTest||breachStory;
     detachReflexReceipt();
+    if(AQ.state?.mobileTour)AQ.state.questEnemyAbilities?.close?.();
     resetState();
+    if(mobileTour){AQ.state.mobileTour=true;AQ.state.battleMode='BOT';AQ.state.spawnTimer=0;}
     if (AQ.feel && AQ.feel.resetMatch) AQ.feel.resetMatch();
     // OWNER LAW (R52): the legacy menu/select DOM is deleted from the product —
     // there is nothing to hide. The Gold surface owns its own screens.
@@ -1852,7 +1859,7 @@
     const questScrapSwarm=scrapSwarmStory;
     const questWeaponRain=rainStory;
     const questBreakerCharge=breakerStory;
-    const questMultiActor = questFirstWake || questScrapSwarm || questWeaponRain || questBreakerCharge || breachActive || rivetActive || totStory || !!questFixture || questReflex;
+    const questMultiActor = mobileTour || questFirstWake || questScrapSwarm || questWeaponRain || questBreakerCharge || breachActive || rivetActive || totStory || !!questFixture || questReflex;
     if (questMultiActor) {
       // Same engine Fighter instances, same physical weapon/damage update and
       // same per-actor HP. No cloned Quest combat loop. TEST fixture is
@@ -1864,7 +1871,7 @@
           ...breachPolicy.resolveWave('A').hostiles.map((e,i)=>({
             questId:e.id,questTeam:'HOSTILE',hp:e.hp,
             x:e.entry==='WEST'?145:855,y:220+i*250,kind:e.kind}))] :null;
-      const specs = totStory
+      const specs = mobileTour ? window.APEX_MOBILE_TOUR.roster(options.mobileTour) : totStory
         ?[{questId:'NEWBOT',questTeam:'ALLY',hp:1000,x:210,y:500,kind:'newbot'},
           {questId:'T.O.T',questTeam:'HOSTILE',hp:1000,x:790,y:500,kind:'tot'}]
         :rivetActive
@@ -1925,7 +1932,7 @@
         return def;
       };
       const makeQuestFighter=(spec,id)=>{
-        const type = spec.kind === 'newbot' ? t1 : makeNpc(spec.kind);
+        const type = spec.kind === 'newbot' ? t1 : mobileTour&&spec.kind==='hunter' ? t2 : makeNpc(spec.kind);
         // All Quest species own their single movement law from ENEMY_SPECIES.
         // Never reduce a Scout's 1.2× speed merely because it is wave A/B.
         const f = new Fighter(id, spec.x, spec.y, type);
@@ -1953,6 +1960,7 @@
         f.hp = spec.hp;
         return f;
       };
+      if(!Array.isArray(specs)||specs.length<2)return false;
       fighters = specs.map((spec,i)=>makeQuestFighter(spec,i+1));
       // Native actor CONSTRUCTION receipt is immutable before the first
       // physical simulation frame. Mobile may take damage while Gold is
@@ -2147,7 +2155,7 @@
       }
       AQ.state.questReflex = questReflex;
       AQ.state.questStoryCompletion = storyCompletion;
-      AQ.state.questTestFixture = questReflex||questFirstWake ? null : String(options.questFixture);
+      AQ.state.questTestFixture = mobileTour||questReflex||questFirstWake ? null : String(options.questFixture);
       AQ.state.questActorCount = validated.count;
       AQ.state.questOutcome = null;
       if(breachStory){
@@ -2370,6 +2378,7 @@
       f.setDir(Math.cos(a), Math.sin(a));
     }
 
+    if(mobileTour&&!window.APEX_MOBILE_TOUR.attach(AQ.state,fighters)){AQ.state.active=false;return false;}
     // Clear prior normal-match projectiles/effects.
     projectiles = [];
     particles = [];
@@ -2683,6 +2692,7 @@
   };
 
   window.exitArsenalBattleMode = function exitArsenalBattleMode(options = {}) {
+    window.APEX_MOBILE_TOUR?.close();
     window.APEX_MOBILE_FLICK?.end();
     detachReflexReceipt();
     const opts = (options && typeof options === 'object') ? options : {};
