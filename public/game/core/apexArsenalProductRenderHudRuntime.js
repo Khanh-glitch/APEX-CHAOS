@@ -124,6 +124,7 @@
       ctx.filter = 'none';
     }
 
+    window.APEX_MOBILE_FLICK?.drawHUD(ctx);
     if (!isGoldBattleHudActive()) {
       updateHUD();
       window.APEX_COMBAT_HUD?.flushFrame();

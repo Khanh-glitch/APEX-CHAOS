@@ -662,6 +662,7 @@ var Fighter = class Fighter {
             engineForceVx: 0, engineForceVy: 0,
             positionLocked: !!this.data.positionLocked,
         };
+        window.APEX_MOBILE_FLICK?.beforeMove(this, ordinaryAllowed);
         if (ordinaryAllowed) {
             const mod = this.speedMult();
             frameMotion.locomotionVx = this.dir.x * this.baseSpeed * mod;
@@ -688,6 +689,7 @@ var Fighter = class Fighter {
 
         const wall = this.resolveWalls();
         if (wall) {
+            window.APEX_MOBILE_FLICK?.onWall(this, wall, ordinaryAllowed);
             playFighterSound(this, 'wall');
             canvas.style.borderColor = this.color;
             setTimeout(() => canvas.style.borderColor = WALL_SKETCH, 80);

@@ -157,6 +157,7 @@ export const ARSENAL_PRODUCT_RUNTIMES = [
   ['/game/quest/questStoryPresentation.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexQuestStoryPresentation'],
   ['/game/quest/questGoldV12Rig.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexQuestV12Rig'],
   ['/game/quest/questGoldEnemyVisuals.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexQuestGoldEnemyVisuals'],
+  ['/game/core/apexMobileFlickRuntime.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexMobileFlickRuntime'],
   ['/game/modes/arsenalBattleRuntime.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexArsenalBattleRuntime'],
   ['/game/hero-rework/crystalaGoldV6.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexCrystalaGoldV6'],
   ['/game/hero-rework/crystalGameplayRuntime.js?v=' + APEX_ARSENAL_RUNTIME_REVISION, 'apexCrystalGameplayRuntime'],

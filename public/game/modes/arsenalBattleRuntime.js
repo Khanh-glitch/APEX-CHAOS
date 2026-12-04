@@ -154,6 +154,7 @@
   }
 
   function resetState() {
+    window.APEX_MOBILE_FLICK?.end();
     const battleMode = resolvedBattleProfile();
     lastBattleProfile = battleMode;
     const state = {
@@ -2403,6 +2404,7 @@
     if (window.APEX_ARSENAL_AV) { window.APEX_ARSENAL_AV.clear(); window.APEX_ARSENAL_AV.preload(); }
     if (window.APEX_ARSENAL_STORM) window.APEX_ARSENAL_STORM.clear();
     gameState = 'ARSENAL';
+    window.APEX_MOBILE_FLICK?.begin(AQ.state, fighters[0], canvas);
     if (window.APEX_BEYOND_COMBAT) {
       window.APEX_BEYOND_COMBAT.installHooks?.();
       window.APEX_BEYOND_COMBAT.resetMatch?.();
@@ -2681,6 +2683,7 @@
   };
 
   window.exitArsenalBattleMode = function exitArsenalBattleMode(options = {}) {
+    window.APEX_MOBILE_FLICK?.end();
     detachReflexReceipt();
     const opts = (options && typeof options === 'object') ? options : {};
     const goldHosted = opts.goldHosted === true || window.__apexGoldBattleHosted === true;
